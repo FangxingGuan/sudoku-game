@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数独 Sudoku</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-width: 500px;
+            width: 100%;
+        }
+        
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2em;
+        }
+        
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 20px;
+            font-size: 0.9em;
+        }
+        
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .controls button, .controls select {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+        
+        .controls button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        .controls button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+        
+        .controls select {
+            background: #f0f0f0;
+            border: 2px solid #ddd;
+        }
+        
+        .board {
+            display: grid;
+            grid-template-columns: repeat(9, 1fr);
+            gap: 1px;
+            background: #333;
+            padding: 3px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .cell {
+            aspect-ratio: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.4em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: white;
+        }
+        
+        .cell:hover {
+            background: #e8f0fe;
+        }
+        
+        .cell.selected {
+            background: #bbdefb !important;
+        }
+        
+        .cell.same-number {
+            background: #e3f2fd;
+        }
+        
+        .cell.same-row-col-box {
+            background: #f5f5f5;
+        }
+        
+        .cell.fixed {
+            color: #333;
+            background: #fafafa;
+        }
+        
+        .cell.user-input {
+            color: #1976d2;
+        }
+        
+        .cell.error {
+            color: #d32f2f;
+            background: #ffebee !important;
+        }
+        
+        .cell.correct-animation {
+            animation: pulse 0.5s ease;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+        
+        /* 3x3 宫格边框 */
+        .cell:nth-child(3n) { border-right: 2px solid #333; }
+        .cell:nth-child(9n) { border-right: none; }
+        .cell:nth-child(n+19):nth-child(-n+27),
+        .cell:nth-child(n+46):nth-child(-n+54) {
+            border-bottom: 2px solid #333;
+        }
+        
+        .numpad {
+            display: grid;
+            grid-template-columns: repeat(9, 1fr);
+            gap: 5px;
+            margin-bottom: 20px;
+        }
+        
+        .numpad button {
+            aspect-ratio: 1;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.2em;
+            font-weight: bold;
+            cursor: pointer;
+            background: #f0f0f0;
+            transition: all 0.2s;
+        }
+        
+        .numpad button:hover {
+            background: #667eea;
+            color: white;
+            transform: scale(1.1);
+        }
+        
+        .numpad button.erase {
+            background: #ffcdd2;
+            color: #c62828;
+        }
+        
+        .numpad button.erase:hover {
+            background: #ef5350;
+            color: white;
+        }
+        
+        .stats {
+            display: flex;
+            justify-content: space-around;
+            text-align: center;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+        
+        .stat-item {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .stat-label {
+            font-size: 0.8em;
+            color: #666;
+        }
+        
+        .stat-value {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #333;
+        }
+        
+        .message {
+            text-align: center;
+            padding: 15px;
+            margin-top: 15px;
+            border-radius: 10px;
+            font-weight: bold;
+            display: none;
+        }
+        
+        .message.success {
+            display: block;
+            background: #c8e6c9;
+            color: #2e7d32;
+        }
+        
+        .message.error {
+            display: block;
+            background: #ffcdd2;
+            color: #c62828;
+        }
+        
+        @media (max-width: 400px) {
+            .container {
+                padding: 15px;
+            }
+            .cell {
+                font-size: 1.1em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧩 数独</h1>
+        <p class="subtitle">填入1-9，每行、每列、每个3×3宫格数字不重复</p>
+        
+        <div class="controls">
+            <select id="difficulty">
+                <option value="easy">简单</option>
+                <option value="medium" selected>中等</option>
+                <option value="hard">困难</option>
+            </select>
+            <button onclick="newGame()">新游戏</button>
+            <button onclick="checkSolution()">检查</button>
+            <button onclick="solvePuzzle()">提示答案</button>
+        </div>
+        
+        <div class="board" id="board"></div>
+        
+        <div class="numpad">
+            <button onclick="inputNumber(1)">1</button>
+            <button onclick="inputNumber(2)">2</button>
+            <button onclick="inputNumber(3)">3</button>
+            <button onclick="inputNumber(4)">4</button>
+            <button onclick="inputNumber(5)">5</button>
+            <button onclick="inputNumber(6)">6</button>
+            <button onclick="inputNumber(7)">7</button>
+            <button onclick="inputNumber(8)">8</button>
+            <button onclick="inputNumber(9)">9</button>
+        </div>
+        <button class="erase" style="width:100%;padding:12px;border:none;border-radius:8px;font-size:1em;cursor:pointer;background:#ffcdd2;color:#c62828;margin-bottom:20px;" onclick="inputNumber(0)">🗑️ 清除</button>
+        
+        <div class="stats">
+            <div class="stat-item">
+                <span class="stat-label">用时</span>
+                <span class="stat-value" id="timer">00:00</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">错误</span>
+                <span class="stat-value" id="errors">0</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">剩余</span>
+                <span class="stat-value" id="remaining">81</span>
+            </div>
+        </div>
+        
+        <div class="message" id="message"></div>
+    </div>
+
+    <script>
+        let board = [];
+        let solution = [];
+        let selectedCell = null;
+        let errors = 0;
+        let timerInterval = null;
+        let seconds = 0;
+        let gameWon = false;
+        
+        // 生成完整的数独解
+        function generateSolution() {
+            const grid = Array(9).fill(null).map(() => Array(9).fill(0));
+            fillGrid(grid);
+            return grid;
+        }
+        
+        function fillGrid(grid) {
+            const numbers = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+            
+            for (let i = 0; i < 81; i++) {
+                const row = Math.floor(i / 9);
+                const col = i % 9;
+                
+                if (grid[row][col] === 0) {
+                    shuffle(numbers);
+                    
+                    for (const num of numbers) {
+                        if (isValid(grid, row, col, num)) {
+                            grid[row][col] = num;
+                            
+                            if (!hasEmpty(grid) || fillGrid(grid)) {
+                                return true;
+                            }
+                            
+                            grid[row][col] = 0;
+                        }
+                    }
+                    return false;
+                }
+            }
+            return true;
+        }
+        
+        function hasEmpty(grid) {
+            return grid.some(row => row.some(cell => cell === 0));
+        }
+        
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+        }
+        
+        function isValid(grid, row, col, num) {
+            // 检查行
+            if (grid[row].includes(num)) return false;
+            
+            // 检查列
+            if (grid.some(r => r[col] === num)) return false;
+            
+            // 检查3x3宫格
+            const boxRow = Math.floor(row / 3) * 3;
+            const boxCol = Math.floor(col / 3) * 3;
+            for (let i = 0; i < 3; i++) {
+                for (let j = 0; j < 3; j++) {
+                    if (grid[boxRow + i][boxCol + j] === num) return false;
+                }
+            }
+            
+            return true;
+        }
+        
+        // 根据难度移除数字
+        function createPuzzle(solution, difficulty) {
+            const puzzle = solution.map(row => [...row]);
+            let cellsToRemove;
+            
+            switch (difficulty) {
+                case 'easy': cellsToRemove = 35; break;
+                case 'medium': cellsToRemove = 45; break;
+                case 'hard': cellsToRemove = 55; break;
+                default: cellsToRemove = 45;
+            }
+            
+            const positions = [];
+            for (let i = 0; i < 81; i++) positions.push(i);
+            shuffle(positions);
+            
+            for (let i = 0; i < cellsToRemove; i++) {
+                const pos = positions[i];
+                const row = Math.floor(pos / 9);
+                const col = pos % 9;
+                puzzle[row][col] = 0;
+            }
+            
+            return puzzle;
+        }
+        
+        // 渲染棋盘
+        function renderBoard() {
+            const boardEl = document.getElementById('board');
+            boardEl.innerHTML = '';
+            
+            for (let i = 0; i < 9; i++) {
+                for (let j = 0; j < 9; j++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.dataset.row = i;
+                    cell.dataset.col = j;
+                    
+                    if (board[i][j] !== 0) {
+                        cell.textContent = board[i][j];
+                        if (board[i][j] === solution[i][j] && !cell.classList.contains('user-input')) {
+                            cell.classList.add('fixed');
+                        }
+                    }
+                    
+                    cell.onclick = () => selectCell(i, j);
+                    boardEl.appendChild(cell);
+                }
+            }
+            
+            updateRemaining();
+        }
+        
+        function selectCell(row, col) {
+            if (gameWon) return;
+            
+            // 检查是否是固定数字
+            const cellIndex = row * 9 + col;
+            const cells = document.querySelectorAll('.cell');
+            
+            // 清除之前的选择
+            cells.forEach(c => {
+                c.classList.remove('selected', 'same-number', 'same-row-col-box');
+            });
+            
+            // 如果是固定单元格，只高亮相同数字
+            const value = board[row][col];
+            
+            // 高亮同行、同列、同宫格
+            cells.forEach((c, idx) => {
+                const r = Math.floor(idx / 9);
+                const cc = idx % 9;
+                const boxRow = Math.floor(row / 3);
+                const boxCol = Math.floor(col / 3);
+                const cellBoxRow = Math.floor(r / 3);
+                const cellBoxCol = Math.floor(cc / 3);
+                
+                if (r === row || cc === col || (boxRow === cellBoxRow && boxCol === cellBoxCol)) {
+                    c.classList.add('same-row-col-box');
+                }
+                
+                if (value !== 0 && board[r][cc] === value) {
+                    c.classList.add('same-number');
+                }
+            });
+            
+            cells[cellIndex].classList.add('selected');
+            
+            // 只有非固定单元格才能编辑
+            if (!cells[cellIndex].classList.contains('fixed')) {
+                selectedCell = { row, col };
+            } else {
+                selectedCell = null;
+            }
+        }
+        
+        function inputNumber(num) {
+            if (!selectedCell || gameWon) return;
+            
+            const { row, col } = selectedCell;
+            const cellIndex = row * 9 + col;
+            const cells = document.querySelectorAll('.cell');
+            const cell = cells[cellIndex];
+            
+            if (cell.classList.contains('fixed')) return;
+            
+            if (num === 0) {
+                board[row][col] = 0;
+                cell.textContent = '';
+                cell.classList.remove('user-input', 'error');
+            } else {
+                board[row][col] = num;
+                cell.textContent = num;
+                cell.classList.add('user-input');
+                cell.classList.remove('error');
+                
+                // 检查是否正确
+                if (num !== solution[row][col]) {
+                    cell.classList.add('error');
+                    errors++;
+                    document.getElementById('errors').textContent = errors;
+                } else {
+                    cell.classList.add('correct-animation');
+                    setTimeout(() => cell.classList.remove('correct-animation'), 500);
+                }
+            }
+            
+            updateRemaining();
+            checkWin();
+        }
+        
+        function updateRemaining() {
+            let count = 0;
+            for (let i = 0; i < 9; i++) {
+                for (let j = 0; j < 9; j++) {
+                    if (board[i][j] === 0) count++;
+                }
+            }
+            document.getElementById('remaining').textContent = count;
+        }
+        
+        function checkWin() {
+            for (let i = 0; i < 9; i++) {
+                for (let j = 0; j < 9; j++) {
+                    if (board[i][j] !== solution[i][j]) return;
+                }
+            }
+            
+            gameWon = true;
+            clearInterval(timerInterval);
+            
+            const msg = document.getElementById('message');
+            msg.className = 'message success';
+            msg.textContent = `🎉 恭喜完成！用时 ${formatTime(seconds)}，错误 ${errors} 次`;
+        }
+        
+        function checkSolution() {
+            const cells = document.querySelectorAll('.cell');
+            let hasError = false;
+            
+            for (let i = 0; i < 9; i++) {
+                for (let j = 0; j < 9; j++) {
+                    const idx = i * 9 + j;
+                    if (board[i][j] !== 0 && board[i][j] !== solution[i][j]) {
+                        cells[idx].classList.add('error');
+                        hasError = true;
+                    }
+                }
+            }
+            
+            const msg = document.getElementById('message');
+            if (hasError) {
+                msg.className = 'message error';
+                msg.textContent = '❌ 发现错误，红色标记的格子需要修改';
+            } else if (board.flat().includes(0)) {
+                msg.className = 'message';
+                msg.style.display = 'block';
+                msg.style.background = '#fff3e0';
+                msg.style.color = '#e65100';
+                msg.textContent = '✓ 目前没有错误，继续加油！';
+            }
+            
+            setTimeout(() => {
+                msg.style.display = 'none';
+            }, 3000);
+        }
+        
+        function solvePuzzle() {
+            board = solution.map(row => [...row]);
+            renderBoard();
+            
+            const cells = document.querySelectorAll('.cell');
+            cells.forEach(c => {
+                c.classList.remove('error');
+                c.classList.add('fixed');
+            });
+            
+            gameWon = true;
+            clearInterval(timerInterval);
+            
+            const msg = document.getElementById('message');
+            msg.className = 'message';
+            msg.style.display = 'block';
+            msg.style.background = '#e3f2fd';
+            msg.style.color = '#1565c0';
+            msg.textContent = '💡 答案已显示，点击"新游戏"重新开始';
+        }
+        
+        function formatTime(sec) {
+            const m = Math.floor(sec / 60).toString().padStart(2, '0');
+            const s = (sec % 60).toString().padStart(2, '0');
+            return `${m}:${s}`;
+        }
+        
+        function startTimer() {
+            clearInterval(timerInterval);
+            seconds = 0;
+            document.getElementById('timer').textContent = '00:00';
+            
+            timerInterval = setInterval(() => {
+                seconds++;
+                document.getElementById('timer').textContent = formatTime(seconds);
+            }, 1000);
+        }
+        
+        function newGame() {
+            const difficulty = document.getElementById('difficulty').value;
+            solution = generateSolution();
+            board = createPuzzle(solution, difficulty);
+            selectedCell = null;
+            errors = 0;
+            gameWon = false;
+            
+            document.getElementById('errors').textContent = '0';
+            document.getElementById('message').className = 'message';
+            
+            renderBoard();
+            startTimer();
+        }
+        
+        // 键盘支持
+        document.addEventListener('keydown', (e) => {
+            if (e.key >= '1' && e.key <= '9') {
+                inputNumber(parseInt(e.key));
+            } else if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') {
+                inputNumber(0);
+            } else if (e.key === 'ArrowUp' && selectedCell) {
+                const newRow = Math.max(0, selectedCell.row - 1);
+                selectCell(newRow, selectedCell.col);
+            } else if (e.key === 'ArrowDown' && selectedCell) {
+                const newRow = Math.min(8, selectedCell.row + 1);
+                selectCell(newRow, selectedCell.col);
+            } else if (e.key === 'ArrowLeft' && selectedCell) {
+                const newCol = Math.max(0, selectedCell.col - 1);
+                selectCell(selectedCell.row, newCol);
+            } else if (e.key === 'ArrowRight' && selectedCell) {
+                const newCol = Math.min(8, selectedCell.col + 1);
+                selectCell(selectedCell.row, newCol);
+            }
+        });
+        
+        // 初始化
+        newGame();
+    </script>
+</body>
+</html>
